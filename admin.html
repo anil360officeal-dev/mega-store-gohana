@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Mega Store Gohana · Admin</title>
+<style>
+:root{--ink:#171914;--paper:#f5f2e9;--olive:#667052;--gold:#b79b65;--line:#ded8ca}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:var(--ink);color:#f5f2e9;padding:20px 5%;display:flex;align-items:center;justify-content:space-between}
+header strong{font:700 20px Georgia,serif;letter-spacing:1px}header a{color:#e6d7b6;text-decoration:none;font-size:13px}
+main{max-width:980px;margin:32px auto;padding:0 18px}.panel{background:#fffdf8;border:1px solid var(--line);border-radius:14px;padding:24px;margin-bottom:20px;box-shadow:0 8px 30px #1719140a}
+h1{font:500 34px Georgia,serif;margin:0 0 8px}p.muted{color:#737568;margin:0 0 22px;font-size:13px}
+label{display:block;font-size:12px;font-weight:700;letter-spacing:.5px;margin:16px 0 7px}
+input,select{width:100%;padding:13px;border:1px solid #cfc9ba;border-radius:8px;background:white;font:inherit}
+button{border:0;border-radius:8px;background:var(--ink);color:white;padding:13px 18px;font-weight:700;cursor:pointer}
+button.secondary{background:#e9e3d5;color:var(--ink)}button.danger{background:#8d332d;padding:8px 11px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:20px}
+#status{font-size:13px;color:var(--olive);margin-top:12px;min-height:20px}
+.preview{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-top:12px}
+.preview img{width:100%;height:120px;object-fit:contain;background:#f0ede5;border-radius:8px}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.item{border:1px solid var(--line);padding:9px;border-radius:10px;background:#fff}
+.item img{width:100%;height:150px;object-fit:contain;background:#f0ede5;border-radius:6px}
+.item b{display:block;margin:9px 0 4px}.item small{color:#777}
+.hidden{display:none!important}.topline{display:flex;align-items:center;justify-content:space-between;gap:12px}
+@media(max-width:600px){main{margin:18px auto}.panel{padding:17px}.row{grid-template-columns:1fr}h1{font-size:29px}}
+</style></head>
+<body>
+<header><strong>MEGA STORE · ADMIN</strong><a href="/">View website ↗</a></header>
+<main>
+<section class="panel" id="loginPanel"><h1>Store login</h1><p class="muted">Sign in to manage product photos and collections.</p>
+<label for="password">Admin password</label><input id="password" type="password" autocomplete="current-password" placeholder="Enter admin password">
+<div class="actions"><button id="loginBtn">Sign in</button></div><div id="loginStatus" role="status"></div></section>
+<div id="dashboard" class="hidden">
+<section class="panel"><div class="topline"><div><h1>Add products</h1><p class="muted">Upload one or several product photos. No prices are shown on the website.</p></div><button class="secondary" id="logoutBtn">Log out</button></div>
+<form id="productForm">
+<div class="row"><div><label for="name">Product name</label><input id="name" name="name" required maxlength="90" placeholder="e.g. Winter Shirt"></div>
+<div><label for="category">Category</label><select id="category" name="category" required>
+<option value="">Choose category</option><option>Women</option><option>Men</option><option>Kids & Toys</option><option>Footwear</option><option>Watches</option><option>Perfumes</option><option>Kitchen & Home</option><option>Daily Needs</option></select></div></div>
+<label for="photos">Product photos (multiple allowed)</label><input id="photos" name="photos" type="file" accept="image/*" multiple required>
+<div class="preview" id="preview"></div><div class="actions"><button type="submit" id="saveBtn">Upload product</button><button type="reset" class="secondary">Clear</button></div><div id="status" role="status"></div>
+</form></section>
+<section class="panel"><h1>Uploaded products</h1><p class="muted">These products appear on the public website.</p><div class="items" id="items"></div></section>
+</div></main>
+<script>
+const $=id=>document.getElementById(id);
+async function api(url,options={}){const r=await fetch(url,{credentials:'same-origin',...options});let d={};try{d=await r.json()}catch{}if(!r.ok)throw new Error(d.error||'Something went wrong');return d}
+function say(id,msg){$(id).textContent=msg}
+async function load(){const d=await api('/api/products');$('items').innerHTML='';if(!d.products.length){$('items').textContent='No products uploaded yet.';return}
+for(const p of d.products){const el=document.createElement('article');el.className='item';const img=document.createElement('img');img.src=p.images[0].url;img.alt=p.name;const b=document.createElement('b');b.textContent=p.name;const small=document.createElement('small');small.textContent=p.category+' · '+p.images.length+' photo(s)';const del=document.createElement('button');del.className='danger';del.textContent='Delete';del.addEventListener('click',async()=>{if(!confirm('Delete '+p.name+'?'))return;try{await api('/api/products/'+encodeURIComponent(p.id),{method:'DELETE'});await load()}catch(e){alert(e.message)}});el.append(img,b,small,del);$('items').append(el)}}
+async function showDashboard(){ $('loginPanel').classList.add('hidden');$('dashboard').classList.remove('hidden');try{await load()}catch(e){$('dashboard').classList.add('hidden');$('loginPanel').classList.remove('hidden');say('loginStatus',e.message)}}
+$('loginBtn').onclick=async()=>{say('loginStatus','Signing in…');try{await api('/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({password:$('password').value})});await showDashboard()}catch(e){say('loginStatus',e.message)}};
+$('logoutBtn').onclick=async()=>{try{await api('/api/logout',{method:'POST'})}finally{location.reload()}};
+$('photos').onchange=()=>{$('preview').innerHTML='';for(const f of $('photos').files){const img=document.createElement('img');img.src=URL.createObjectURL(f);$('preview').append(img)}};
+$('productForm').onsubmit=async e=>{e.preventDefault();$('saveBtn').disabled=true;say('status','Uploading photos…');try{const fd=new FormData(e.target);await api('/api/products',{method:'POST',body:fd});e.target.reset();$('preview').innerHTML='';say('status','Product uploaded successfully.');await load()}catch(err){say('status',err.message)}finally{$('saveBtn').disabled=false}};
+api('/api/session').then(d=>{if(d.authenticated)showDashboard()}).catch(()=>{});
+</script></body></html>
